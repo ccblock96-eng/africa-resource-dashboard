@@ -1,0 +1,1611 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Africa Resource Dashboard</title>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<style>
+  :root {
+    --bg-primary: #0f1923;
+    --bg-secondary: #1a2733;
+    --bg-card: #1e2d3d;
+    --bg-hover: #253848;
+    --text-primary: #e8edf2;
+    --text-secondary: #8899aa;
+    --text-muted: #5a6d7e;
+    --accent-gold: #d4a44c;
+    --accent-copper: #c87533;
+    --accent-emerald: #2ecc71;
+    --accent-cobalt: #3498db;
+    --accent-diamond: #a8d8ea;
+    --border-color: #2a3f52;
+    --favorable: #2ecc71;
+    --moderate: #f39c12;
+    --challenging: #e74c3c;
+  }
+
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  body {
+    font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+    background: var(--bg-primary);
+    color: var(--text-primary);
+    overflow-x: hidden;
+  }
+
+  /* Header */
+  .header {
+    background: linear-gradient(135deg, var(--bg-secondary) 0%, var(--bg-primary) 100%);
+    border-bottom: 1px solid var(--border-color);
+    padding: 16px 28px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    position: sticky;
+    top: 0;
+    z-index: 1000;
+  }
+  .header-left { display: flex; align-items: center; gap: 14px; }
+  .header-icon {
+    width: 38px; height: 38px;
+    background: linear-gradient(135deg, var(--accent-gold), var(--accent-copper));
+    border-radius: 8px;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 20px;
+  }
+  .header h1 { font-size: 20px; font-weight: 600; letter-spacing: -0.3px; }
+  .header h1 span { color: var(--accent-gold); }
+  .header-stats { display: flex; gap: 24px; }
+  .stat-item { text-align: center; }
+  .stat-value { font-size: 18px; font-weight: 700; color: var(--accent-gold); }
+  .stat-label { font-size: 11px; color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.5px; }
+
+  /* Layout */
+  .main-layout {
+    display: grid;
+    grid-template-columns: 320px 1fr 340px;
+    height: calc(100vh - 70px);
+  }
+
+  /* Left Sidebar - Filters & Mineral Legend */
+  .sidebar-left {
+    background: var(--bg-secondary);
+    border-right: 1px solid var(--border-color);
+    overflow-y: auto;
+    padding: 16px;
+  }
+  .section-title {
+    font-size: 11px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 1px;
+    color: var(--text-muted);
+    margin-bottom: 12px;
+    padding-bottom: 6px;
+    border-bottom: 1px solid var(--border-color);
+  }
+  .filter-group { margin-bottom: 20px; }
+  .filter-btn {
+    display: inline-block;
+    padding: 5px 12px;
+    margin: 3px 4px 3px 0;
+    border-radius: 14px;
+    font-size: 12px;
+    cursor: pointer;
+    border: 1px solid var(--border-color);
+    background: var(--bg-card);
+    color: var(--text-secondary);
+    transition: all 0.2s;
+  }
+  .filter-btn:hover { border-color: var(--accent-gold); color: var(--text-primary); }
+  .filter-btn.active {
+    background: var(--accent-gold);
+    color: var(--bg-primary);
+    border-color: var(--accent-gold);
+    font-weight: 600;
+  }
+
+  /* Investor select dropdown */
+  .filter-select {
+    width: 100%; padding: 7px 10px;
+    background: var(--bg-card); border: 1px solid var(--border-color);
+    border-radius: 8px; color: var(--text-primary);
+    font-size: 12px; font-family: inherit;
+    cursor: pointer; appearance: none;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6'%3E%3Cpath d='M0 0l5 6 5-6z' fill='%235a6d7e'/%3E%3C/svg%3E");
+    background-repeat: no-repeat;
+    background-position: right 10px center;
+  }
+  .filter-select:focus { outline: none; border-color: var(--accent-gold); }
+  .filter-select option { background: var(--bg-card); color: var(--text-primary); }
+
+  /* Resource category cards */
+  .resource-cat {
+    display: flex; align-items: center; gap: 8px;
+    padding: 6px 10px; border-radius: 8px;
+    cursor: pointer; transition: all 0.15s;
+    font-size: 12px; margin-bottom: 3px;
+    border: 1px solid transparent;
+  }
+  .resource-cat:hover { background: var(--bg-hover); border-color: var(--border-color); }
+  .resource-cat.active { background: var(--bg-hover); border-color: var(--accent-gold); }
+  .resource-cat-icon { font-size: 14px; width: 22px; text-align: center; }
+  .resource-cat-name { flex: 1; font-weight: 500; }
+  .resource-cat-count {
+    font-size: 10px; color: var(--text-muted);
+    background: var(--bg-primary); padding: 1px 7px;
+    border-radius: 8px;
+  }
+
+  /* Investor card */
+  .investor-item {
+    display: flex; align-items: center; gap: 8px;
+    padding: 6px 10px; border-radius: 8px;
+    cursor: pointer; transition: all 0.15s;
+    font-size: 12px; margin-bottom: 2px;
+    border: 1px solid transparent;
+  }
+  .investor-item:hover { background: var(--bg-hover); border-color: var(--border-color); }
+  .investor-item.active { background: var(--bg-hover); border-color: var(--accent-gold); }
+  .investor-name { flex: 1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .investor-projects {
+    font-size: 10px; color: var(--accent-gold);
+    background: rgba(212,164,76,0.12); padding: 1px 7px;
+    border-radius: 8px; white-space: nowrap;
+  }
+
+  /* Active filters bar */
+  .active-filters {
+    display: flex; flex-wrap: wrap; gap: 5px;
+    margin-bottom: 12px; min-height: 0;
+  }
+  .active-filter-tag {
+    display: inline-flex; align-items: center; gap: 4px;
+    padding: 3px 10px; border-radius: 12px;
+    font-size: 11px; font-weight: 600;
+    background: rgba(212,164,76,0.15); color: var(--accent-gold);
+    border: 1px solid rgba(212,164,76,0.3);
+  }
+  .active-filter-x {
+    cursor: pointer; font-size: 13px; line-height: 1;
+    opacity: 0.7; margin-left: 2px;
+  }
+  .active-filter-x:hover { opacity: 1; }
+
+  /* Mineral Legend */
+  .mineral-legend { margin-top: 8px; }
+  .legend-item {
+    display: flex; align-items: center; gap: 10px;
+    padding: 7px 8px; border-radius: 6px;
+    cursor: pointer; transition: background 0.15s;
+    font-size: 13px;
+  }
+  .legend-item:hover { background: var(--bg-hover); }
+  .legend-dot {
+    width: 10px; height: 10px; border-radius: 50%; flex-shrink: 0;
+  }
+  .legend-label { flex: 1; }
+  .legend-count { color: var(--text-muted); font-size: 11px; }
+
+  /* Map Container */
+  .map-container { position: relative; }
+  #map { width: 100%; height: 100%; background: var(--bg-primary); }
+
+  /* Custom Leaflet Overrides */
+  .leaflet-container { background: #0a1520; }
+  .leaflet-popup-content-wrapper {
+    background: var(--bg-card);
+    color: var(--text-primary);
+    border-radius: 10px;
+    border: 1px solid var(--border-color);
+    box-shadow: 0 8px 32px rgba(0,0,0,0.5);
+  }
+  .leaflet-popup-tip { background: var(--bg-card); }
+  .leaflet-popup-content { margin: 12px 16px; font-size: 13px; line-height: 1.5; }
+  .leaflet-control-zoom a {
+    background: var(--bg-card) !important;
+    color: var(--text-primary) !important;
+    border-color: var(--border-color) !important;
+  }
+  .leaflet-control-zoom a:hover { background: var(--bg-hover) !important; }
+
+  /* Mine marker */
+  .mine-marker {
+    width: 14px; height: 14px;
+    border-radius: 50%;
+    border: 2px solid #fff;
+    box-shadow: 0 0 8px rgba(0,0,0,0.5);
+    transition: transform 0.2s;
+  }
+  .mine-marker:hover { transform: scale(1.4); }
+
+  /* Popup */
+  .popup-title { font-weight: 700; font-size: 14px; margin-bottom: 4px; color: var(--accent-gold); }
+  .popup-subtitle { font-size: 11px; color: var(--text-muted); margin-bottom: 8px; }
+  .popup-row { display: flex; justify-content: space-between; padding: 3px 0; font-size: 12px; }
+  .popup-label { color: var(--text-secondary); }
+  .popup-value { font-weight: 600; }
+  .popup-minerals { display: flex; gap: 4px; flex-wrap: wrap; margin-top: 6px; }
+  .popup-mineral-tag {
+    padding: 2px 8px; border-radius: 10px; font-size: 10px;
+    font-weight: 600; color: #fff;
+  }
+
+  /* Right Sidebar - Country & Detail Panel */
+  .sidebar-right {
+    background: var(--bg-secondary);
+    border-left: 1px solid var(--border-color);
+    overflow-y: auto;
+    padding: 16px;
+    position: relative;
+  }
+
+  .country-card {
+    background: var(--bg-card);
+    border-radius: 10px;
+    padding: 14px;
+    margin-bottom: 10px;
+    cursor: pointer;
+    border: 1px solid transparent;
+    transition: all 0.2s;
+  }
+  .country-card:hover { border-color: var(--accent-gold); background: var(--bg-hover); }
+  .country-card.active { border-color: var(--accent-gold); }
+  .country-name { font-weight: 700; font-size: 14px; margin-bottom: 4px; }
+  .country-minerals {
+    font-size: 11px; color: var(--text-secondary);
+    margin-bottom: 8px; line-height: 1.4;
+  }
+  .country-meta { display: flex; justify-content: space-between; align-items: center; }
+  .climate-badge {
+    padding: 2px 10px; border-radius: 10px;
+    font-size: 10px; font-weight: 700; text-transform: uppercase;
+  }
+  .climate-favorable { background: rgba(46,204,113,0.15); color: var(--favorable); }
+  .climate-moderate { background: rgba(243,156,18,0.15); color: var(--moderate); }
+  .climate-challenging { background: rgba(231,76,60,0.15); color: var(--challenging); }
+  .country-revenue { font-size: 12px; color: var(--text-muted); }
+
+  /* Detail overlay */
+  .detail-overlay {
+    display: none;
+    position: absolute; top: 0; left: 0; right: 0; bottom: 0;
+    background: var(--bg-secondary);
+    z-index: 10;
+    overflow-y: auto;
+    padding: 16px;
+    animation: slideIn 0.2s ease;
+  }
+  .detail-overlay.active { display: block; }
+  @keyframes slideIn { from { opacity: 0; transform: translateX(10px); } to { opacity: 1; transform: translateX(0); } }
+
+  .detail-back {
+    display: inline-flex; align-items: center; gap: 6px;
+    color: var(--accent-gold); font-size: 13px; font-weight: 600;
+    cursor: pointer; margin-bottom: 14px;
+    background: rgba(212,164,76,0.1); border: 1px solid rgba(212,164,76,0.25);
+    border-radius: 8px; padding: 8px 14px;
+    font-family: inherit; transition: all 0.15s;
+    position: sticky; top: 0; z-index: 11;
+  }
+  .detail-back:hover { background: rgba(212,164,76,0.2); border-color: var(--accent-gold); }
+
+  /* Map reset view button */
+  .map-reset-btn {
+    position: absolute; top: 12px; right: 12px; z-index: 800;
+    background: var(--bg-card); color: var(--text-primary);
+    border: 1px solid var(--border-color); border-radius: 8px;
+    padding: 7px 14px; font-size: 12px; font-weight: 600;
+    cursor: pointer; font-family: inherit;
+    display: none; align-items: center; gap: 6px;
+    box-shadow: 0 2px 8px rgba(0,0,0,0.3);
+    transition: all 0.15s;
+  }
+  .map-reset-btn:hover { background: var(--bg-hover); border-color: var(--accent-gold); }
+  .map-reset-btn.visible { display: inline-flex; }
+
+  .detail-header {
+    margin-bottom: 16px; padding-bottom: 12px;
+    border-bottom: 1px solid var(--border-color);
+  }
+  .detail-country { font-size: 22px; font-weight: 700; margin-bottom: 2px; }
+  .detail-subtitle { font-size: 12px; color: var(--text-muted); }
+
+  .detail-section { margin-bottom: 16px; }
+  .detail-section-title {
+    font-size: 11px; font-weight: 700; text-transform: uppercase;
+    letter-spacing: 0.8px; color: var(--text-muted); margin-bottom: 8px;
+  }
+  .detail-stat-grid {
+    display: grid; grid-template-columns: 1fr 1fr; gap: 8px;
+  }
+  .detail-stat {
+    background: var(--bg-card); border-radius: 8px; padding: 10px;
+  }
+  .detail-stat-value { font-size: 16px; font-weight: 700; color: var(--accent-gold); }
+  .detail-stat-label { font-size: 10px; color: var(--text-muted); text-transform: uppercase; }
+
+  .mine-list-item {
+    background: var(--bg-card); border-radius: 8px;
+    padding: 10px 12px; margin-bottom: 6px;
+  }
+  .mine-list-name { font-weight: 600; font-size: 13px; }
+  .mine-list-meta { font-size: 11px; color: var(--text-secondary); margin-top: 2px; }
+  .mine-list-status {
+    display: inline-block; padding: 1px 8px; border-radius: 8px;
+    font-size: 10px; font-weight: 600; margin-top: 4px;
+  }
+  .status-active { background: rgba(46,204,113,0.15); color: var(--favorable); }
+  .status-development { background: rgba(52,152,219,0.15); color: var(--accent-cobalt); }
+  .status-exploration { background: rgba(243,156,18,0.15); color: var(--moderate); }
+  .status-untapped { background: rgba(255,193,7,0.18); color: #ffc107; border: 1px dashed rgba(255,193,7,0.4); }
+
+  /* Untapped marker pulse */
+  .mine-marker-untapped {
+    width: 16px; height: 16px;
+    border-radius: 50%;
+    border: 2px dashed #ffc107;
+    box-shadow: 0 0 12px rgba(255,193,7,0.4);
+    animation: pulse-untapped 2s infinite;
+  }
+  @keyframes pulse-untapped {
+    0% { box-shadow: 0 0 4px rgba(255,193,7,0.3); }
+    50% { box-shadow: 0 0 16px rgba(255,193,7,0.6); }
+    100% { box-shadow: 0 0 4px rgba(255,193,7,0.3); }
+  }
+
+  /* Tabs */
+  .tab-bar {
+    display: flex; gap: 0; margin-bottom: 14px;
+    border-bottom: 1px solid var(--border-color);
+  }
+  .tab-btn {
+    padding: 8px 14px; font-size: 12px; cursor: pointer;
+    background: none; border: none; color: var(--text-muted);
+    font-family: inherit; border-bottom: 2px solid transparent;
+    transition: all 0.2s;
+  }
+  .tab-btn:hover { color: var(--text-primary); }
+  .tab-btn.active {
+    color: var(--accent-gold);
+    border-bottom-color: var(--accent-gold);
+    font-weight: 600;
+  }
+  .tab-content { display: none; }
+  .tab-content.active { display: block; }
+
+  /* Scrollbar */
+  ::-webkit-scrollbar { width: 6px; }
+  ::-webkit-scrollbar-track { background: var(--bg-secondary); }
+  ::-webkit-scrollbar-thumb { background: var(--border-color); border-radius: 3px; }
+  ::-webkit-scrollbar-thumb:hover { background: var(--text-muted); }
+
+  /* Mineral table */
+  .mineral-table {
+    width: 100%; border-collapse: collapse; font-size: 12px;
+  }
+  .mineral-table th {
+    text-align: left; padding: 8px; font-size: 10px;
+    text-transform: uppercase; letter-spacing: 0.5px;
+    color: var(--text-muted); border-bottom: 1px solid var(--border-color);
+  }
+  .mineral-table td {
+    padding: 8px; border-bottom: 1px solid rgba(42,63,82,0.5);
+    vertical-align: top;
+  }
+  .mineral-table tr:hover td { background: var(--bg-hover); }
+
+  .trend-growing { color: var(--favorable); }
+  .trend-stable { color: var(--moderate); }
+  .trend-declining { color: var(--challenging); }
+
+  /* Search */
+  .search-box {
+    width: 100%; padding: 8px 12px;
+    background: var(--bg-card); border: 1px solid var(--border-color);
+    border-radius: 8px; color: var(--text-primary);
+    font-size: 13px; font-family: inherit;
+    margin-bottom: 14px;
+  }
+  .search-box::placeholder { color: var(--text-muted); }
+  .search-box:focus { outline: none; border-color: var(--accent-gold); }
+
+  /* Responsive */
+  @media (max-width: 1200px) {
+    .main-layout { grid-template-columns: 260px 1fr 300px; }
+  }
+  @media (max-width: 900px) {
+    .main-layout {
+      grid-template-columns: 1fr;
+      grid-template-rows: 50vh auto;
+    }
+    .sidebar-left { display: none; }
+    .sidebar-right { max-height: 50vh; }
+  }
+</style>
+</head>
+<body>
+
+<!-- Header -->
+<div class="header">
+  <div class="header-left">
+    <div class="header-icon">&#9874;</div>
+    <h1>Africa <span>Resource</span> Dashboard</h1>
+  </div>
+  <div class="header-stats">
+    <div class="stat-item">
+      <div class="stat-value" id="statCountries">30</div>
+      <div class="stat-label">Countries</div>
+    </div>
+    <div class="stat-item">
+      <div class="stat-value" id="statMinerals">21</div>
+      <div class="stat-label">Minerals</div>
+    </div>
+    <div class="stat-item">
+      <div class="stat-value" id="statProjects">80</div>
+      <div class="stat-label">Projects</div>
+    </div>
+    <div class="stat-item">
+      <div class="stat-value" id="statInvestors">--</div>
+      <div class="stat-label">Investors</div>
+    </div>
+  </div>
+</div>
+
+<!-- Main Layout -->
+<div class="main-layout">
+
+  <!-- Left Sidebar -->
+  <div class="sidebar-left">
+
+    <!-- Active filters summary -->
+    <div class="active-filters" id="activeFiltersBar"></div>
+
+    <div class="filter-group">
+      <div class="section-title">Resource Category</div>
+      <div id="resourceFilters"></div>
+    </div>
+
+    <div class="filter-group">
+      <div class="section-title">Filter by Mineral</div>
+      <div id="mineralFilters"></div>
+    </div>
+
+    <div class="filter-group">
+      <div class="section-title">Major Investor / Operator</div>
+      <div id="investorFilters"></div>
+    </div>
+
+    <div class="filter-group">
+      <div class="section-title">Investment Climate</div>
+      <div id="climateFilters">
+        <button class="filter-btn active" data-climate="all">All</button>
+        <button class="filter-btn" data-climate="Favorable">Favorable</button>
+        <button class="filter-btn" data-climate="Moderate">Moderate</button>
+        <button class="filter-btn" data-climate="Challenging">Challenging</button>
+      </div>
+    </div>
+
+    <div class="filter-group">
+      <div class="section-title">Project Status</div>
+      <div id="statusFilters">
+        <button class="filter-btn active" data-status="all">All</button>
+        <button class="filter-btn" data-status="Active">Active</button>
+        <button class="filter-btn" data-status="Development">Development</button>
+        <button class="filter-btn" data-status="Untapped">Untapped</button>
+      </div>
+    </div>
+
+    <div class="filter-group">
+      <div class="section-title">Mining Opportunities</div>
+      <div id="opportunityFilter">
+        <div class="resource-cat" id="oppFilterAll" data-opp="all" style="border-color:var(--border-color)">
+          <span class="resource-cat-icon">&#128200;</span>
+          <span class="resource-cat-name">All Projects</span>
+        </div>
+        <div class="resource-cat active" id="oppFilterActive" data-opp="spoken" style="border-color:var(--accent-gold)">
+          <span class="resource-cat-icon">&#9874;</span>
+          <span class="resource-cat-name">Active / In Development</span>
+        </div>
+        <div class="resource-cat" id="oppFilterUntapped" data-opp="untapped" style="border-color:transparent">
+          <span class="resource-cat-icon">&#128161;</span>
+          <span class="resource-cat-name" style="color:var(--favorable)">Unspoken-For Opportunities</span>
+          <span class="resource-cat-count" id="untappedCount">0</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="filter-group">
+      <div class="section-title">Mineral Reference</div>
+      <div class="mineral-legend" id="mineralLegend"></div>
+    </div>
+  </div>
+
+  <!-- Map -->
+  <div class="map-container">
+    <div id="map"></div>
+    <button class="map-reset-btn" id="mapResetBtn" onclick="resetMapView()">&#8592; Reset View</button>
+  </div>
+
+  <!-- Right Sidebar -->
+  <div class="sidebar-right" id="sidebarRight">
+    <div class="tab-bar">
+      <button class="tab-btn active" data-tab="countries">Countries</button>
+      <button class="tab-btn" data-tab="minerals">Minerals</button>
+      <button class="tab-btn" data-tab="projects">Projects</button>
+      <button class="tab-btn" data-tab="investors">Investors</button>
+    </div>
+
+    <!-- Countries Tab -->
+    <div class="tab-content active" id="tab-countries">
+      <input type="text" class="search-box" id="countrySearch" placeholder="Search countries...">
+      <div id="countryList"></div>
+    </div>
+
+    <!-- Minerals Tab -->
+    <div class="tab-content" id="tab-minerals">
+      <input type="text" class="search-box" id="mineralSearch" placeholder="Search minerals...">
+      <div id="mineralList"></div>
+    </div>
+
+    <!-- Projects Tab -->
+    <div class="tab-content" id="tab-projects">
+      <input type="text" class="search-box" id="projectSearch" placeholder="Search projects...">
+      <div id="projectList"></div>
+    </div>
+
+    <!-- Investors Tab -->
+    <div class="tab-content" id="tab-investors">
+      <input type="text" class="search-box" id="investorSearch" placeholder="Search investors...">
+      <div id="investorList"></div>
+    </div>
+
+    <!-- Detail overlay -->
+    <div class="detail-overlay" id="detailOverlay">
+      <button class="detail-back" onclick="closeDetail()">&#8592; Back to list</button>
+      <div id="detailContent"></div>
+    </div>
+  </div>
+</div>
+
+<script>
+// ===== DATA =====
+
+const mineralColors = {
+  "Platinum": "#a8a8c8",
+  "Gold": "#d4a44c",
+  "Diamonds": "#a8d8ea",
+  "Copper": "#c87533",
+  "Cobalt": "#3498db",
+  "Lithium": "#9b59b6",
+  "Bauxite": "#e67e22",
+  "Iron Ore": "#c0392b",
+  "Manganese": "#7f8c8d",
+  "Chromium": "#1abc9c",
+  "Nickel": "#27ae60",
+  "Uranium": "#f1c40f",
+  "Rare Earths": "#e91e63",
+  "Tin & Tantalum": "#00bcd4",
+  "Phosphates": "#8bc34a",
+  "Graphite": "#546e7a",
+  "Vanadium": "#ff7043",
+  "Emerald": "#00c853",
+  "Zinc": "#78909c",
+  "Potash": "#ab47bc",
+  "Heavy Minerals": "#8d6e63"
+};
+
+const countries = [
+  { name: "South Africa", lat: -29.0, lng: 24.0, minerals: ["Platinum", "Gold", "Diamonds", "Nickel", "Manganese", "Chromium", "Vanadium", "Zinc", "Rare Earths"], revenue: "$70-80B", gdp: "4-5%", climate: "Moderate", details: "Gold producers recorded 22% YoY revenue increase. Platreef PGM-Nickel project progressing. Hosts world's largest undeveloped vanadium deposit at Steelpoortdrift." },
+  { name: "DR Congo", lat: -4.0, lng: 21.5, minerals: ["Cobalt", "Copper", "Diamonds", "Gold", "Lithium", "Zinc", "Tin & Tantalum"], revenue: "$20-25B", gdp: "8-10%", climate: "Challenging", details: "97.2% of African cobalt. Kamoa-Kakula record 437K tonnes Cu in 2024. Kipushi zinc mine reopening. Manono lithium expected Q1 2026." },
+  { name: "Ghana", lat: 7.5, lng: -2.0, minerals: ["Gold", "Diamonds", "Manganese", "Bauxite", "Lithium"], revenue: "$8-10B", gdp: "3-4%", climate: "Favorable", details: "Africa's largest gold producer (19.5%). Ahafo North/South expanding. Ewoyaa lithium project (36.8Mt) seeking investment. 960Mt untapped bauxite at Nyinahin." },
+  { name: "Zambia", lat: -13.0, lng: 28.0, minerals: ["Copper", "Cobalt", "Gold", "Emerald"], revenue: "$8-10B", gdp: "8-10%", climate: "Moderate", details: "Africa's second-largest copper producer. Copper output +30% YoY. Kagem emerald mine supplies ~25% of global emeralds. Africa's first cobalt sulfate refinery under construction." },
+  { name: "Botswana", lat: -22.3, lng: 24.7, minerals: ["Diamonds", "Copper", "Nickel", "Cobalt", "Platinum"], revenue: "$6-8B", gdp: "25-30%", climate: "Favorable", details: "Hosts world's richest diamond mine (Jwaneng) and largest by area (Orapa). GCR Group reopened Tataki Mine (Sep 2025) for Ni/Cu/Co/PGMs — $200M investment, projected $4.2B revenue over 10 years." },
+  { name: "Guinea", lat: 9.9, lng: -9.7, minerals: ["Bauxite", "Gold", "Iron Ore"], revenue: "$2-3B", gdp: "5-7%", climate: "Challenging", details: "Dominates global bauxite (98.3% of African total). Simandou iron ore operational Nov 2024. SMB-Winning produced 55M tonnes bauxite in 2024." },
+  { name: "Zimbabwe", lat: -19.0, lng: 29.5, minerals: ["Platinum", "Lithium", "Gold", "Chromium"], revenue: "$2-3B", gdp: "8-10%", climate: "Challenging", details: "Fastest-growing lithium producer. Arcadia, Bikita, and Zulu lithium projects advancing. $310M Sandawana deal. Zimplats 282K oz Pt." },
+  { name: "Mali", lat: 17.5, lng: -4.0, minerals: ["Gold", "Lithium"], revenue: "$1.5-2B", gdp: "5-7%", climate: "Challenging", details: "Loulo-Gounkoto produced 723K oz in 2024. Fekola 515-550K oz/yr. Goulamina lithium started production Jan 2025. Bougouni lithium advancing." },
+  { name: "Namibia", lat: -22.5, lng: 17.0, minerals: ["Diamonds", "Uranium", "Copper", "Zinc", "Rare Earths"], revenue: "$1.5-2B", gdp: "10-12%", climate: "Favorable", details: "Leading global uranium producer. Skorpion zinc refinery upgrading. Stable governance and transparent mining code." },
+  { name: "Nigeria", lat: 9.0, lng: 8.7, minerals: ["Gold", "Tin & Tantalum"], revenue: "$1-1.5B", gdp: "2-3%", climate: "Moderate", details: "Large resource base with growing artisanal gold mining. Focus on formalizing small-scale mining." },
+  { name: "Angola", lat: -11.2, lng: 17.9, minerals: ["Diamonds", "Gold", "Copper", "Rare Earths"], revenue: "$1.5-2B", gdp: "3-5%", climate: "Moderate", details: "Significant diamond reserves. Longonjo rare earths project targeting 2027 production. Diversifying beyond oil." },
+  { name: "Burkina Faso", lat: 12.2, lng: -1.6, minerals: ["Gold", "Manganese"], revenue: "$1-1.5B", gdp: "5-7%", climate: "Challenging", details: "Gold accounts for >70% of exports. Essakane (430K oz/yr), Houndé (250K oz/yr), Mana mines operational. 58-60 tonnes gold in 2024." },
+  { name: "Tanzania", lat: -6.4, lng: 34.9, minerals: ["Gold", "Diamonds", "Graphite", "Nickel", "Rare Earths", "Heavy Minerals"], revenue: "$1-1.5B", gdp: "3-5%", climate: "Moderate", details: "Major gold producer. Emerging graphite hub with 6 projects targeting 450Kt/yr. Kabanga nickel ($1.6B NPV). Ngualla rare earths advancing." },
+  { name: "Mozambique", lat: -18.7, lng: 35.3, minerals: ["Graphite", "Iron Ore", "Gold", "Heavy Minerals", "Rare Earths", "Vanadium"], revenue: "$0.8-1B", gdp: "3-5%", climate: "Challenging", details: "Balama is world's largest graphite mine (313Kt/yr). Moma titanium supplies global ilmenite. Tete vanadium deposit identified." },
+  { name: "Senegal", lat: 14.5, lng: -14.5, minerals: ["Gold", "Phosphates", "Heavy Minerals"], revenue: "$0.5-1B", gdp: "2-3%", climate: "Favorable", details: "Sabodala-Massawa producing 350K oz/yr. Grande Côte titanium mine active. Stable governance." },
+  { name: "Kenya", lat: -0.0, lng: 37.9, minerals: ["Gold", "Rare Earths", "Heavy Minerals"], revenue: "$0.4-0.6B", gdp: "1-2%", climate: "Moderate", details: "Emerging critical minerals opportunities. Soda ash production significant." },
+  { name: "Rwanda", lat: -1.9, lng: 29.9, minerals: ["Tin & Tantalum", "Gold"], revenue: "$0.2-0.4B", gdp: "1-2%", climate: "Moderate", details: "3T minerals (tin, tantalum, tungsten) from artisanal mining. Formalization efforts ongoing." },
+  { name: "Madagascar", lat: -18.7, lng: 46.9, minerals: ["Nickel", "Cobalt", "Chromium", "Heavy Minerals", "Rare Earths", "Graphite"], revenue: "$0.3-0.5B", gdp: "2-3%", climate: "Moderate", details: "Ambatovy nickel-cobalt project. Kraomita chrome 100-140K t/yr. Toliara mineral sands ($1.8B NPV) seeking investment." },
+  { name: "Cameroon", lat: 3.9, lng: 11.5, minerals: ["Bauxite", "Gold"], revenue: "$0.2-0.4B", gdp: "0.5-1%", climate: "Challenging", details: "555Mt confirmed bauxite at Adamawa — untapped. Gold exploration increasing." },
+  { name: "Sierra Leone", lat: 8.5, lng: -11.8, minerals: ["Diamonds", "Gold", "Iron Ore", "Bauxite"], revenue: "$0.2-0.3B", gdp: "2-3%", climate: "Moderate", details: "Tonkolili iron ore (13.7B tonnes reserves) expanding. Sieromco bauxite active. Diamond mining recovering." },
+  { name: "Côte d'Ivoire", lat: 7.5, lng: -5.5, minerals: ["Gold"], revenue: "$1-1.5B", gdp: "2-3%", climate: "Favorable", details: "Rapidly growing gold sector. Endeavour Mining operates Ity, Lafigué mines. Lafigué producing 187K oz/yr in 2025." },
+  { name: "Mauritania", lat: 21.0, lng: -11.0, minerals: ["Gold", "Iron Ore"], revenue: "$1-1.5B", gdp: "5-7%", climate: "Moderate", details: "Tasiast gold mine (Kinross, 130-140K oz/yr). Massive iron ore deposits: Guelb el Aouj (931Mt reserves) undeveloped." },
+  { name: "Gabon", lat: -1.0, lng: 11.8, minerals: ["Manganese"], revenue: "$1-2B", gdp: "5-7%", climate: "Moderate", details: "Moanda is a global manganese powerhouse. Eramet expanding Okouma to 10M tonnes/yr." },
+  { name: "Liberia", lat: 6.5, lng: -9.5, minerals: ["Iron Ore", "Gold"], revenue: "$0.3-0.5B", gdp: "3-5%", climate: "Challenging", details: "ArcelorMittal iron ore operations. Putu iron ore project undeveloped. Western Cluster deposits in exploration." },
+  { name: "Ethiopia", lat: 9.0, lng: 38.7, minerals: ["Gold", "Lithium", "Potash"], revenue: "$0.3-0.5B", gdp: "1-2%", climate: "Challenging", details: "Tulu Kapi gold (first mine opening in 30 years, 2025). Kenticha lithium stalled. Danakil potash deposits largely untapped." },
+  { name: "Eritrea", lat: 15.2, lng: 39.8, minerals: ["Potash", "Gold", "Copper", "Zinc"], revenue: "$0.1-0.2B", gdp: "2-3%", climate: "Challenging", details: "Colluli potash (1.3Bt reserve, 200+ year mine life) seeking investment. Bisha mine operational." },
+  { name: "Malawi", lat: -13.5, lng: 34.0, minerals: ["Rare Earths", "Uranium"], revenue: "$0.1-0.2B", gdp: "1-2%", climate: "Moderate", details: "Songwe Hill rare earths mining started Feb 2025. Kayelekera uranium stalled but scoping study confirms 3M lb/yr viability." },
+  { name: "Niger", lat: 17.6, lng: 8.1, minerals: ["Uranium", "Gold"], revenue: "$0.3-0.5B", gdp: "3-5%", climate: "Challenging", details: "Imouraren uranium project stalled since 2014 — one of world's largest deposits. Decision deferred to 2028." },
+  { name: "Burundi", lat: -3.4, lng: 29.9, minerals: ["Nickel"], revenue: "<$0.1B", gdp: "<1%", climate: "Challenging", details: "Musongati nickel laterite deposit identified in 1970s remains completely untapped due to infrastructure deficit." },
+  { name: "Republic of Congo", lat: -4.3, lng: 15.3, minerals: ["Iron Ore", "Potash"], revenue: "<$0.1B", gdp: "<1%", climate: "Challenging", details: "Nabeba iron ore deposit untapped (part of Mbalam cross-border project). Lower Congo basin potash discovered 1948, undeveloped." }
+];
+
+const mines = [
+  // === ACTIVE & DEVELOPMENT PROJECTS ===
+  // DRC & Zambia Copper/Cobalt
+  { name: "Kamoa-Kakula", country: "DR Congo", minerals: ["Copper"], operator: "Ivanhoe / Zijin Mining", status: "Active", lat: -10.5, lng: 26.0, production: "437K tonnes Cu (2024), Phase 3 expanding" },
+  { name: "Tenke Fungurume", country: "DR Congo", minerals: ["Copper", "Cobalt"], operator: "CMOC Group", status: "Active", lat: -10.0, lng: 26.0, production: "$2.5B expansion to 1M t Cu by 2028" },
+  { name: "Mutanda", country: "DR Congo", minerals: ["Copper", "Cobalt"], operator: "Glencore", status: "Active", lat: -10.6, lng: 26.1, production: "Major Cu-Co operation" },
+  { name: "Musonoi", country: "DR Congo", minerals: ["Copper", "Cobalt"], operator: "Zijin Mining", status: "Active", lat: -10.7, lng: 25.4, production: "31K t Cu, 10K t Co/yr" },
+  { name: "Kipushi", country: "DR Congo", minerals: ["Zinc", "Copper"], operator: "Ivanhoe Mines", status: "Development", lat: -11.77, lng: 27.25, production: "Reopening — 240-290K t Zn in 2025" },
+  { name: "Metalkol", country: "DR Congo", minerals: ["Cobalt", "Copper"], operator: "Eurasian Resources Group", status: "Active", lat: -10.8, lng: 26.3, production: "$150M expansion underway" },
+  { name: "Kansanshi", country: "Zambia", minerals: ["Copper", "Gold"], operator: "First Quantum Minerals", status: "Active", lat: -12.09, lng: 26.42, production: "S3 expansion: 250K tonnes/yr" },
+  { name: "Mopani", country: "Zambia", minerals: ["Copper"], operator: "International Resources Holding", status: "Active", lat: -12.8, lng: 28.1, production: "2.8M tonnes ore (2024)" },
+  { name: "Kobaloni Refinery", country: "Zambia", minerals: ["Cobalt"], operator: "Kobaloni Energy", status: "Development", lat: -13.2, lng: 27.8, production: "Africa's 1st cobalt sulfate refinery, $100M" },
+  // South Africa PGMs & Metals
+  { name: "Mogalakwena", country: "South Africa", minerals: ["Platinum", "Nickel"], operator: "Anglo American Platinum", status: "Active", lat: -24.55, lng: 28.2, production: "412K oz Pt (2023)" },
+  { name: "Impala Rustenburg", country: "South Africa", minerals: ["Platinum"], operator: "Impala Platinum", status: "Active", lat: -25.66, lng: 27.23, production: "711K oz Pt (2023)" },
+  { name: "Marikana", country: "South Africa", minerals: ["Platinum"], operator: "Sibanye-Stillwater", status: "Active", lat: -25.75, lng: 27.05, production: "468K oz Pt (2023)" },
+  { name: "Platreef", country: "South Africa", minerals: ["Platinum", "Nickel", "Copper"], operator: "Ivanhoe Mines", status: "Development", lat: -24.75, lng: 27.95, production: "First ore scheduled 2025" },
+  { name: "Venetia", country: "South Africa", minerals: ["Diamonds"], operator: "De Beers", status: "Active", lat: -22.43, lng: 29.31, production: "SA's largest diamond mine" },
+  { name: "Nkomati", country: "South Africa", minerals: ["Nickel", "Copper"], operator: "African Rainbow Minerals", status: "Active", lat: -26.2, lng: 29.4, production: "Nickel production" },
+  { name: "Okiep Copper", country: "South Africa", minerals: ["Copper"], operator: "Orion Minerals", status: "Development", lat: -29.8, lng: 18.2, production: "Historic district revival" },
+  { name: "Vametco Vanadium", country: "South Africa", minerals: ["Vanadium"], operator: "Bushveld Minerals", status: "Active", lat: -25.8, lng: 25.5, production: "3,750 t/yr, targeting 8,000 t/yr" },
+  { name: "Glencore-Merafe Chrome", country: "South Africa", minerals: ["Chromium"], operator: "Glencore-Merafe", status: "Active", lat: -25.5, lng: 28.8, production: "Major ferrochrome producer" },
+  { name: "Black Mountain Mining", country: "South Africa", minerals: ["Zinc"], operator: "Vedanta Zinc International", status: "Active", lat: -28.2, lng: 25.5, production: "Gamsberg, Swartberg, Deeps complex" },
+  { name: "Steenkampskraal RE", country: "South Africa", minerals: ["Rare Earths"], operator: "Steenkampskraal Holdings", status: "Development", lat: -33.8, lng: 19.2, production: "2,700 t REE/yr, 14.5% ore grade" },
+  // Botswana
+  { name: "Jwaneng", country: "Botswana", minerals: ["Diamonds"], operator: "Debswana", status: "Active", lat: -24.7, lng: 25.8, production: "World's richest by value" },
+  { name: "Orapa", country: "Botswana", minerals: ["Diamonds"], operator: "Debswana", status: "Active", lat: -21.33, lng: 25.36, production: "World's largest by area" },
+  { name: "Selebi-Pikwe", country: "Botswana", minerals: ["Nickel", "Copper"], operator: "Various", status: "Active", lat: -22.0, lng: 27.0, production: "~1M t Ni resources" },
+  { name: "Tataki Mine", country: "Botswana", minerals: ["Nickel", "Copper", "Cobalt", "Platinum"], operator: "GCR Group", status: "Development", lat: -21.16, lng: 27.51, production: "Reopened Sep 2025, production Q3 2026. 170Kt Ni + 100Kt Cu + 7Kt Co over 10yr. $200M investment, $4.2B projected revenue" },
+  // Zimbabwe
+  { name: "Zimplats", country: "Zimbabwe", minerals: ["Platinum"], operator: "Impala Platinum", status: "Active", lat: -18.5, lng: 30.0, production: "282K oz Pt (2023)" },
+  { name: "Arcadia Lithium", country: "Zimbabwe", minerals: ["Lithium"], operator: "Prospect Resources", status: "Development", lat: -17.8, lng: 31.2, production: "Transitioning to production" },
+  { name: "Sandawana", country: "Zimbabwe", minerals: ["Lithium"], operator: "Kuvimba Mining", status: "Development", lat: -19.5, lng: 30.5, production: "$310M processing plant" },
+  { name: "Bikita Lithium", country: "Zimbabwe", minerals: ["Lithium"], operator: "Sinomine Resource", status: "Active", lat: -20.2, lng: 29.2, production: "Strategic lithium corridor" },
+  { name: "Zulu Lithium", country: "Zimbabwe", minerals: ["Lithium"], operator: "Premier African Minerals", status: "Active", lat: -17.5, lng: 29.0, production: "Operations commissioning July 2025" },
+  // West Africa Gold
+  { name: "Loulo-Gounkoto", country: "Mali", minerals: ["Gold"], operator: "Barrick Gold", status: "Active", lat: 12.5, lng: -11.2, production: "723K oz (2024)" },
+  { name: "Fekola", country: "Mali", minerals: ["Gold"], operator: "B2Gold", status: "Active", lat: 13.15, lng: -8.95, production: "515-550K oz/yr (2025)" },
+  { name: "Goulamina Lithium", country: "Mali", minerals: ["Lithium"], operator: "Ganfeng Lithium", status: "Active", lat: 11.2, lng: -8.5, production: "First production Jan 2025, 506K t Phase 1" },
+  { name: "Bougouni Lithium", country: "Mali", minerals: ["Lithium"], operator: "Kodal Minerals", status: "Active", lat: 11.5, lng: -8.8, production: "Spodumene production Feb 2025" },
+  { name: "Ahafo", country: "Ghana", minerals: ["Gold"], operator: "Newmont Corporation", status: "Active", lat: 6.2, lng: -1.5, production: "300-400K oz/yr (North + South)" },
+  { name: "Obuasi", country: "Ghana", minerals: ["Gold"], operator: "AngloGold Ashanti", status: "Active", lat: 5.8, lng: -0.8, production: "221K oz/yr, targeting 400K by 2028" },
+  { name: "Namdini", country: "Ghana", minerals: ["Gold"], operator: "Shandong Gold Group", status: "Development", lat: 10.6, lng: -0.85, production: "358K oz/yr expected" },
+  { name: "Ity Gold Mine", country: "Côte d'Ivoire", minerals: ["Gold"], operator: "Endeavour Mining", status: "Active", lat: 7.6, lng: -7.5, production: "~140K oz/yr" },
+  { name: "Lafigué", country: "Côte d'Ivoire", minerals: ["Gold"], operator: "Endeavour Mining", status: "Active", lat: 6.8, lng: -5.2, production: "187K oz/yr (2025)" },
+  { name: "Sabodala-Massawa", country: "Senegal", minerals: ["Gold"], operator: "Endeavour Mining", status: "Active", lat: 13.1, lng: -12.5, production: "~350K oz/yr" },
+  { name: "Tasiast", country: "Mauritania", minerals: ["Gold"], operator: "Kinross Gold", status: "Active", lat: 21.2, lng: -15.5, production: "130-140K oz/yr" },
+  { name: "Siguiri", country: "Guinea", minerals: ["Gold"], operator: "AngloGold Ashanti", status: "Active", lat: 11.58, lng: -9.36, production: "150-200K oz/yr" },
+  { name: "Essakane", country: "Burkina Faso", minerals: ["Gold"], operator: "IAMGOLD", status: "Active", lat: 14.7, lng: -0.3, production: "~430K oz/yr" },
+  { name: "Houndé", country: "Burkina Faso", minerals: ["Gold"], operator: "Endeavour Mining", status: "Active", lat: 12.5, lng: -5.5, production: "~250K oz/yr" },
+  // Guinea Bauxite & Iron
+  { name: "Simandou", country: "Guinea", minerals: ["Iron Ore"], operator: "Rio Tinto", status: "Active", lat: 8.53, lng: -8.90, production: "2.4B tonnes @ 65% Fe, 120Mt/yr at capacity" },
+  { name: "SMB Boké Bauxite", country: "Guinea", minerals: ["Bauxite"], operator: "Winning International", status: "Active", lat: 10.3, lng: -9.2, production: "55M tonnes (2024)" },
+  { name: "Sangaredi", country: "Guinea", minerals: ["Bauxite"], operator: "CBG", status: "Active", lat: 10.2, lng: -9.3, production: "18.5M t/yr, expanding to 25-28M" },
+  { name: "Boffa Bauxite", country: "Guinea", minerals: ["Bauxite"], operator: "Aluminum of China", status: "Active", lat: 10.1, lng: -9.4, production: "13.5M tonnes/yr" },
+  { name: "GAC Boké", country: "Guinea", minerals: ["Bauxite"], operator: "Guinea Alumina Company", status: "Active", lat: 10.3, lng: -9.6, production: "Mine, rail & port infrastructure" },
+  // Graphite
+  { name: "Balama Graphite", country: "Mozambique", minerals: ["Graphite"], operator: "Syrah Resources", status: "Active", lat: -14.9, lng: 39.3, production: "313Kt/yr — world's largest graphite mine" },
+  { name: "Lindi Jumbo Graphite", country: "Tanzania", minerals: ["Graphite"], operator: "Walkabout Resources", status: "Active", lat: -10.1, lng: 36.2, production: "40K t/yr from 5.5Mt reserves" },
+  { name: "Chilalo Graphite", country: "Tanzania", minerals: ["Graphite"], operator: "Evolution Energy Minerals", status: "Development", lat: -9.8, lng: 34.8, production: "52K t/yr, 17-year mine life" },
+  { name: "Montepuez Graphite", country: "Mozambique", minerals: ["Graphite"], operator: "Tirupati Graphite", status: "Development", lat: -15.2, lng: 39.5, production: "100K t/yr capacity (two stages)" },
+  // Heavy Minerals
+  { name: "Moma Titanium", country: "Mozambique", minerals: ["Heavy Minerals"], operator: "Kenmare Resources", status: "Active", lat: -14.8, lng: 39.8, production: "100+ yr resource, ilmenite/zircon/rutile" },
+  { name: "Grande Côte Titanium", country: "Senegal", minerals: ["Heavy Minerals"], operator: "TiZir / Eramet", status: "Active", lat: 14.5, lng: -15.8, production: "~20% global ilmenite source" },
+  // Manganese
+  { name: "Moanda Manganese", country: "Gabon", minerals: ["Manganese"], operator: "Eramet Comilog", status: "Active", lat: -1.8, lng: 12.5, production: "Okouma expanding to 10M t/yr" },
+  // Iron Ore
+  { name: "Tonkolili", country: "Sierra Leone", minerals: ["Iron Ore"], operator: "Leone Rock / China Kingho", status: "Active", lat: 9.8, lng: -11.5, production: "13.7B t reserves, 12M t/yr concentrate" },
+  // Emeralds
+  { name: "Kagem Emerald", country: "Zambia", minerals: ["Emerald"], operator: "Gemfields", status: "Active", lat: -12.7, lng: 28.7, production: "159K carats (2024), ~25% global supply" },
+  // Rare Earths
+  { name: "Songwe Hill RE", country: "Malawi", minerals: ["Rare Earths"], operator: "Mkango Resources", status: "Active", lat: -15.5, lng: 35.3, production: "Mining started Feb 2025, 5,954 t TREO/yr" },
+  { name: "Longonjo RE", country: "Angola", minerals: ["Rare Earths"], operator: "Pensana", status: "Development", lat: -12.8, lng: 15.5, production: "22Mt reserve, targeting 2027 production" },
+  // Nickel
+  { name: "Kabanga Nickel", country: "Tanzania", minerals: ["Nickel", "Copper", "Cobalt"], operator: "Lifezone Metals", status: "Development", lat: -1.5, lng: 31.2, production: "$1.6B NPV, 23-year mine life" },
+  // Chrome
+  { name: "Kraomita Chrome", country: "Madagascar", minerals: ["Chromium"], operator: "KRAOMA", status: "Active", lat: -19.5, lng: 46.5, production: "100-140K t Cr/yr" },
+  // Manono Lithium
+  { name: "Manono Lithium", country: "DR Congo", minerals: ["Lithium"], operator: "Zijin Mining / KoBold", status: "Development", lat: -8.0, lng: 26.5, production: "401Mt @ 1.63% Li2O, expected Q1 2026" },
+
+  // === UNTAPPED / UNSPOKEN-FOR OPPORTUNITIES ===
+  { name: "Ewoyaa Lithium", country: "Ghana", minerals: ["Lithium"], operator: "None — Seeking Investment", status: "Untapped", lat: 5.2, lng: -1.8, production: "Untapped — 36.8Mt @ 1.24% Li2O, first production late 2027" },
+  { name: "Kenticha Lithium", country: "Ethiopia", minerals: ["Lithium"], operator: "None — Stalled", status: "Untapped", lat: 5.5, lng: 39.8, production: "Stalled — 87.7Mt ore @ 0.78% Li2O, legal disputes" },
+  { name: "Ngualla Rare Earths", country: "Tanzania", minerals: ["Rare Earths"], operator: "Peak Rare Earths", status: "Untapped", lat: -9.2, lng: 33.5, production: "Untapped — 214Mt @ 2.15% REO, SML granted 2023" },
+  { name: "Toliara Mineral Sands", country: "Madagascar", minerals: ["Heavy Minerals", "Rare Earths"], operator: "Energy Fuels", status: "Untapped", lat: -23.4, lng: 43.7, production: "Untapped — 904Mt, $1.8B NPV, 38-yr mine life" },
+  { name: "Colluli Potash", country: "Eritrea", minerals: ["Potash"], operator: "Danakali / ENAMCO", status: "Untapped", lat: 13.8, lng: 41.5, production: "Untapped — 1.3Bt reserve, 200+ yr mine life, 472K t/yr K2SO4" },
+  { name: "Danakil Potash", country: "Ethiopia", minerals: ["Potash"], operator: "None — Untapped", status: "Untapped", lat: 14.0, lng: 41.3, production: "Untapped — 6+ Bt potassium salts, remote location" },
+  { name: "Tulu Kapi Gold", country: "Ethiopia", minerals: ["Gold"], operator: "KEFI Gold", status: "Untapped", lat: 8.5, lng: 35.8, production: "Untapped — 1.05M oz reserves, construction started Q1 2025" },
+  { name: "Imouraren Uranium", country: "Niger", minerals: ["Uranium"], operator: "None — Stalled", status: "Untapped", lat: 18.4, lng: 7.8, production: "Stalled — one of world's largest, deferred to 2028" },
+  { name: "Kayelekera Uranium", country: "Malawi", minerals: ["Uranium"], operator: "Lotus Resources", status: "Untapped", lat: -13.2, lng: 34.3, production: "Stalled — 18,640 tU, scoping: 3M lb U3O8/yr viable" },
+  { name: "Nabeba Iron Ore", country: "Republic of Congo", minerals: ["Iron Ore"], operator: "Sundance Resources", status: "Untapped", lat: -2.8, lng: 13.2, production: "Untapped — Mbalam cross-border project, no infrastructure" },
+  { name: "Steelpoortdrift Vanadium", country: "South Africa", minerals: ["Vanadium"], operator: "Vanadium Resources", status: "Untapped", lat: -24.5, lng: 29.2, production: "Untapped — 77Mt @ 0.72% V2O5, world's largest undeveloped" },
+  { name: "Musongati Nickel", country: "Burundi", minerals: ["Nickel"], operator: "None — Untapped", status: "Untapped", lat: -3.4, lng: 29.8, production: "Untapped since 1970s — infrastructure deficit" },
+  { name: "Awaso-Nyinahin Bauxite", country: "Ghana", minerals: ["Bauxite"], operator: "None — Untapped", status: "Untapped", lat: 6.0, lng: -0.5, production: "Untapped — 960Mt (3rd largest African reserves)" },
+  { name: "Adamawa Bauxite", country: "Cameroon", minerals: ["Bauxite"], operator: "None — Untapped", status: "Untapped", lat: 6.2, lng: 13.5, production: "Untapped — 555Mt confirmed, limited investor interest" },
+  { name: "Guelb el Aouj Iron Ore", country: "Mauritania", minerals: ["Iron Ore"], operator: "Glencore", status: "Untapped", lat: 23.5, lng: -11.2, production: "Untapped — 931Mt reserves @ 35% Fe, 4.4Bt resources" },
+  { name: "Putu Iron Ore", country: "Liberia", minerals: ["Iron Ore"], operator: "ArcelorMittal", status: "Untapped", lat: 4.5, lng: -8.2, production: "Untapped — Grand Gedeh County deposit" },
+  { name: "Madimba Heavy Minerals", country: "Tanzania", minerals: ["Heavy Minerals"], operator: "None — Untapped", status: "Untapped", lat: -10.3, lng: 39.4, production: "Untapped — up to 12.36% total heavy minerals" },
+  { name: "Lower Congo Potash", country: "Republic of Congo", minerals: ["Potash"], operator: "None — Untapped", status: "Untapped", lat: -4.5, lng: 13.0, production: "Untapped — discovered 1948, no development" },
+  { name: "Tete Ferrovanadium", country: "Mozambique", minerals: ["Iron Ore", "Vanadium"], operator: "Baobab Resources", status: "Untapped", lat: -15.7, lng: 33.6, production: "Untapped — 759Mt JORC, 2,500 t/yr ferrovanadium" },
+  { name: "Ampasindava Rare Earths", country: "Madagascar", minerals: ["Rare Earths"], operator: "Harena Resources", status: "Untapped", lat: -13.8, lng: 48.9, production: "Untapped — ionic clay HREE deposit, feasibility phase" }
+];
+
+const minerals = [
+  { name: "Platinum (PGMs)", producers: ["South Africa (89%)", "Zimbabwe (11%)"], globalShare: "~80%", trend: "Stable", apps: "Catalytic converters, hydrogen fuel cells, jewelry, electronics" },
+  { name: "Copper", producers: ["DR Congo", "Zambia"], globalShare: "5-8%", trend: "Growing", apps: "Renewable energy, EVs, wiring, construction" },
+  { name: "Cobalt", producers: ["DR Congo (97% of Africa)"], globalShare: "~70% global", trend: "Growing", apps: "Li-ion batteries, alloys, catalysts, aerospace" },
+  { name: "Gold", producers: ["Ghana (19.5%)", "South Africa", "Burkina Faso", "Mali", "Côte d'Ivoire"], globalShare: "20-25%", trend: "Stable", apps: "Jewelry, electronics, investment, medical" },
+  { name: "Diamonds", producers: ["Botswana", "South Africa", "Angola", "DR Congo"], globalShare: "~32%", trend: "Stable", apps: "Jewelry, industrial cutting, drilling, semiconductors" },
+  { name: "Bauxite", producers: ["Guinea (98% of Africa)", "Sierra Leone", "Ghana"], globalShare: "~25%", trend: "Growing", apps: "Aluminum production, refractories, ceramics" },
+  { name: "Lithium", producers: ["Zimbabwe", "Mali", "DR Congo (emerging)", "Ghana (emerging)"], globalShare: "~2% (rapid growth)", trend: "Rapid Growth", apps: "EV batteries, energy storage, ceramics, pharma" },
+  { name: "Manganese", producers: ["South Africa", "Gabon", "Ghana"], globalShare: "30-35%", trend: "Growing", apps: "Steel production, batteries, chemicals" },
+  { name: "Chromium", producers: ["South Africa", "Zimbabwe", "Madagascar"], globalShare: "~62%", trend: "Stable", apps: "Stainless steel, superalloys, plating" },
+  { name: "Nickel", producers: ["South Africa", "Botswana", "Madagascar", "Tanzania (emerging)"], globalShare: "2-3%", trend: "Growing", apps: "Stainless steel, batteries, aerospace" },
+  { name: "Iron Ore", producers: ["Guinea (Simandou)", "South Africa", "Sierra Leone", "Mauritania"], globalShare: "3-5%", trend: "Growing", apps: "Steel, construction, renewable energy" },
+  { name: "Uranium", producers: ["Namibia", "South Africa", "Niger"], globalShare: "10-15%", trend: "Growing", apps: "Nuclear power, medical isotopes" },
+  { name: "Rare Earths", producers: ["South Africa", "Malawi", "Tanzania", "Angola", "Madagascar"], globalShare: "<1% (fast growing)", trend: "Rapid Growth", apps: "Wind turbines, EVs, electronics, defense" },
+  { name: "Tin & Tantalum", producers: ["Rwanda", "DR Congo", "Nigeria"], globalShare: "5-10% Sn, 20-25% Ta", trend: "Growing", apps: "Electronics, solder, capacitors, semiconductors" },
+  { name: "Phosphates", producers: ["South Africa", "Senegal"], globalShare: "5-10%", trend: "Growing", apps: "Fertilizers, animal feed, detergents" },
+  { name: "Graphite", producers: ["Mozambique", "Tanzania", "Madagascar"], globalShare: "~47% new supply", trend: "Rapid Growth", apps: "EV batteries (anodes), lubricants, refractories" },
+  { name: "Vanadium", producers: ["South Africa"], globalShare: "~3-5%", trend: "Growing", apps: "Steel alloys, redox flow batteries, aerospace" },
+  { name: "Emerald", producers: ["Zambia (~25% global)"], globalShare: "~25%", trend: "Stable", apps: "Jewelry, investment gems" },
+  { name: "Zinc", producers: ["South Africa", "Namibia", "DR Congo"], globalShare: "~2%", trend: "Growing", apps: "Galvanizing, alloys, batteries, chemicals" },
+  { name: "Potash", producers: ["Eritrea (emerging)", "Ethiopia (untapped)"], globalShare: "<1% (huge potential)", trend: "Rapid Growth", apps: "Fertilizers, agriculture, chemicals" },
+  { name: "Heavy Minerals", producers: ["Mozambique", "Senegal", "Kenya", "Madagascar"], globalShare: "~15-20%", trend: "Growing", apps: "Titanium, zircon, pigments, ceramics, nuclear" }
+];
+
+// ===== RESOURCE CATEGORIES =====
+const resourceCategories = {
+  "Precious Metals": {
+    icon: "\u2728",
+    minerals: ["Gold", "Platinum", "Diamonds", "Emerald"],
+    color: "#d4a44c"
+  },
+  "Battery & EV Metals": {
+    icon: "\u26a1",
+    minerals: ["Lithium", "Cobalt", "Nickel", "Graphite", "Vanadium"],
+    color: "#9b59b6"
+  },
+  "Base Metals": {
+    icon: "\u2699",
+    minerals: ["Copper", "Iron Ore", "Manganese", "Chromium", "Zinc"],
+    color: "#c87533"
+  },
+  "Energy Minerals": {
+    icon: "\u2622",
+    minerals: ["Uranium", "Potash"],
+    color: "#f1c40f"
+  },
+  "Industrial & Strategic": {
+    icon: "\u2b50",
+    minerals: ["Bauxite", "Phosphates", "Tin & Tantalum", "Rare Earths", "Heavy Minerals"],
+    color: "#e67e22"
+  }
+};
+
+// ===== EXTRACT UNIQUE INVESTORS =====
+// Normalize operator names and build investor index
+const investorAliases = {
+  "Ivanhoe / Zijin Mining": ["Ivanhoe Mines", "Zijin Mining"],
+  "Ivanhoe Mines": ["Ivanhoe Mines"],
+  "Zijin Mining": ["Zijin Mining"],
+  "Impala Platinum": ["Impala Platinum"],
+  "Debswana": ["Debswana", "De Beers"],
+  "De Beers": ["De Beers", "Debswana"],
+};
+
+function getInvestors() {
+  const investorMap = {};
+  mines.forEach(m => {
+    // Split compound operators
+    const ops = m.operator.split(/\s*\/\s*|\s*&\s*/);
+    ops.forEach(op => {
+      const clean = op.trim();
+      if (!clean) return;
+      if (!investorMap[clean]) investorMap[clean] = [];
+      investorMap[clean].push(m);
+    });
+  });
+  // Sort by number of projects descending
+  return Object.entries(investorMap)
+    .map(([name, projects]) => ({ name, projects, count: projects.length }))
+    .sort((a, b) => b.count - a.count);
+}
+
+const investors = getInvestors();
+
+// ===== MAP INITIALIZATION =====
+const map = L.map('map', {
+  center: [2, 20],
+  zoom: 4,
+  minZoom: 3,
+  maxZoom: 8,
+  zoomControl: true
+});
+
+// Dark tile layer
+L.tileLayer('https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png', {
+  attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OSM</a> &copy; <a href="https://carto.com/">CARTO</a>',
+  subdomains: 'abcd',
+  maxZoom: 19
+}).addTo(map);
+
+// ===== ADD MINE MARKERS =====
+let mineMarkers = [];
+
+function getMarkerColor(mineralList) {
+  for (const m of mineralList) {
+    if (mineralColors[m]) return mineralColors[m];
+  }
+  return '#999';
+}
+
+function createMinePopup(mine) {
+  let mineralTags = mine.minerals.map(m =>
+    `<span class="popup-mineral-tag" style="background:${mineralColors[m] || '#666'}">${m}</span>`
+  ).join('');
+
+  return `
+    <div class="popup-title">${mine.name}</div>
+    <div class="popup-subtitle">${mine.country}</div>
+    <div class="popup-row"><span class="popup-label">Operator</span><span class="popup-value">${mine.operator}</span></div>
+    <div class="popup-row"><span class="popup-label">Status</span><span class="popup-value">${mine.status}</span></div>
+    <div class="popup-row"><span class="popup-label">Production</span><span class="popup-value">${mine.production}</span></div>
+    <div class="popup-minerals">${mineralTags}</div>
+  `;
+}
+
+function addMineMarkers(filteredMines) {
+  mineMarkers.forEach(m => map.removeLayer(m));
+  mineMarkers = [];
+
+  filteredMines.forEach(mine => {
+    const color = getMarkerColor(mine.minerals);
+    const isUntapped = mine.status === 'Untapped';
+    const markerClass = isUntapped ? 'mine-marker-untapped' : 'mine-marker';
+    const markerBg = isUntapped ? `background:${color};opacity:0.7` : `background:${color}`;
+    const size = isUntapped ? 16 : 14;
+    const icon = L.divIcon({
+      className: '',
+      html: `<div class="${markerClass}" style="${markerBg}"></div>`,
+      iconSize: [size, size],
+      iconAnchor: [size/2, size/2]
+    });
+    const marker = L.marker([mine.lat, mine.lng], { icon })
+      .bindPopup(createMinePopup(mine), { maxWidth: 280 })
+      .addTo(map);
+    marker.mineData = mine;
+    mineMarkers.push(marker);
+  });
+}
+
+// ===== ADD COUNTRY CIRCLES =====
+let countryCircles = [];
+
+function addCountryCircles(filteredCountries) {
+  countryCircles.forEach(c => map.removeLayer(c));
+  countryCircles = [];
+
+  filteredCountries.forEach(c => {
+    const colors = c.minerals.map(m => mineralColors[m]).filter(Boolean);
+    const mainColor = colors[0] || '#666';
+    const circle = L.circleMarker([c.lat, c.lng], {
+      radius: Math.max(12, Math.min(28, c.minerals.length * 5)),
+      fillColor: mainColor,
+      fillOpacity: 0.15,
+      color: mainColor,
+      weight: 1.5,
+      opacity: 0.4
+    }).addTo(map);
+
+    circle.bindPopup(`
+      <div class="popup-title">${c.name}</div>
+      <div class="popup-row"><span class="popup-label">Revenue</span><span class="popup-value">${c.revenue}</span></div>
+      <div class="popup-row"><span class="popup-label">GDP Contribution</span><span class="popup-value">${c.gdp}</span></div>
+      <div class="popup-row"><span class="popup-label">Climate</span><span class="popup-value">${c.climate}</span></div>
+      <div class="popup-minerals">${c.minerals.map(m =>
+        `<span class="popup-mineral-tag" style="background:${mineralColors[m] || '#666'}">${m}</span>`
+      ).join('')}</div>
+    `, { maxWidth: 280 });
+
+    circle.on('click', () => showCountryDetail(c));
+    countryCircles.push(circle);
+  });
+}
+
+// ===== FILTERS =====
+let activeMineral = 'all';
+let activeClimate = 'all';
+let activeStatus = 'all';
+let activeResource = 'all';
+let activeInvestor = 'all';
+let activeOpportunity = 'spoken'; // 'all', 'spoken', 'untapped'
+
+function applyFilters() {
+  let fc = countries;
+  let fm = mines;
+
+  // Opportunity filter (spoken-for vs untapped)
+  if (activeOpportunity === 'spoken') {
+    fm = fm.filter(m => m.status !== 'Untapped');
+  } else if (activeOpportunity === 'untapped') {
+    fm = fm.filter(m => m.status === 'Untapped');
+  }
+
+  // Resource category filter (expands to a set of minerals)
+  if (activeResource !== 'all') {
+    const cat = resourceCategories[activeResource];
+    if (cat) {
+      const catMinerals = cat.minerals;
+      fc = fc.filter(c => c.minerals.some(m => catMinerals.includes(m)));
+      fm = fm.filter(m => m.minerals.some(min => catMinerals.includes(min)));
+    }
+  }
+
+  // Individual mineral filter
+  if (activeMineral !== 'all') {
+    fc = fc.filter(c => c.minerals.includes(activeMineral));
+    fm = fm.filter(m => m.minerals.includes(activeMineral));
+  }
+
+  // Investor filter
+  if (activeInvestor !== 'all') {
+    fm = fm.filter(m => m.operator.toLowerCase().includes(activeInvestor.toLowerCase()));
+    // Also filter countries to only those with matching projects
+    const investorCountries = new Set(fm.map(m => m.country));
+    fc = fc.filter(c => investorCountries.has(c.name));
+  }
+
+  // Investment climate filter
+  if (activeClimate !== 'all') {
+    fc = fc.filter(c => c.climate === activeClimate);
+    const countryNames = fc.map(c => c.name);
+    fm = fm.filter(m => countryNames.includes(m.country));
+  }
+
+  // Project status filter
+  if (activeStatus !== 'all') {
+    fm = fm.filter(m => m.status === activeStatus);
+  }
+
+  addCountryCircles(fc);
+  addMineMarkers(fm);
+  renderCountryList(fc);
+  renderProjectList(fm);
+  renderActiveFilters();
+  updateHeaderStats(fc, fm);
+}
+
+// ===== ACTIVE FILTERS BAR =====
+function renderActiveFilters() {
+  const bar = document.getElementById('activeFiltersBar');
+  const tags = [];
+
+  if (activeOpportunity !== 'all' && activeOpportunity !== 'spoken') tags.push({ label: activeOpportunity === 'untapped' ? 'Unspoken-For Only' : activeOpportunity, type: 'opportunity' });
+  if (activeResource !== 'all') tags.push({ label: activeResource, type: 'resource' });
+  if (activeMineral !== 'all') tags.push({ label: activeMineral, type: 'mineral' });
+  if (activeInvestor !== 'all') tags.push({ label: activeInvestor, type: 'investor' });
+  if (activeClimate !== 'all') tags.push({ label: activeClimate, type: 'climate' });
+  if (activeStatus !== 'all') tags.push({ label: activeStatus, type: 'status' });
+
+  if (tags.length === 0) {
+    bar.innerHTML = '';
+    return;
+  }
+
+  bar.innerHTML = tags.map(t =>
+    `<span class="active-filter-tag">${t.label}<span class="active-filter-x" data-clear="${t.type}">&times;</span></span>`
+  ).join('') + `<span class="active-filter-tag" style="background:rgba(231,76,60,0.12);color:var(--challenging);border-color:rgba(231,76,60,0.3);cursor:pointer" onclick="clearAllFilters()">Clear all</span>`;
+
+  bar.querySelectorAll('.active-filter-x').forEach(x => {
+    x.addEventListener('click', () => {
+      const type = x.dataset.clear;
+      if (type === 'opportunity') { activeOpportunity = 'spoken'; syncOpportunityUI(); }
+      if (type === 'resource') { activeResource = 'all'; syncResourceUI(); }
+      if (type === 'mineral') { activeMineral = 'all'; syncMineralUI(); }
+      if (type === 'investor') { activeInvestor = 'all'; syncInvestorUI(); }
+      if (type === 'climate') { activeClimate = 'all'; syncClimateUI(); }
+      if (type === 'status') { activeStatus = 'all'; syncStatusUI(); }
+      applyFilters();
+    });
+  });
+}
+
+function clearAllFilters() {
+  activeOpportunity = 'spoken';
+  activeResource = 'all';
+  activeMineral = 'all';
+  activeInvestor = 'all';
+  activeClimate = 'all';
+  activeStatus = 'all';
+  syncOpportunityUI();
+  syncResourceUI();
+  syncMineralUI();
+  syncInvestorUI();
+  syncClimateUI();
+  syncStatusUI();
+  applyFilters();
+}
+
+function syncResourceUI() {
+  document.querySelectorAll('#resourceFilters .resource-cat').forEach(el => {
+    el.classList.toggle('active', el.dataset.resource === activeResource);
+  });
+}
+function syncMineralUI() {
+  document.querySelectorAll('#mineralFilters .filter-btn').forEach(b => {
+    b.classList.toggle('active', b.dataset.mineral === activeMineral || (activeMineral === 'all' && b.dataset.mineral === 'all'));
+  });
+}
+function syncInvestorUI() {
+  document.querySelectorAll('#investorFilters .investor-item').forEach(el => {
+    el.classList.toggle('active', el.dataset.investor === activeInvestor);
+  });
+}
+function syncClimateUI() {
+  document.querySelectorAll('#climateFilters .filter-btn').forEach(b => {
+    b.classList.toggle('active', b.dataset.climate === activeClimate || (activeClimate === 'all' && b.dataset.climate === 'all'));
+  });
+}
+function syncStatusUI() {
+  document.querySelectorAll('#statusFilters .filter-btn').forEach(b => {
+    b.classList.toggle('active', b.dataset.status === activeStatus || (activeStatus === 'all' && b.dataset.status === 'all'));
+  });
+}
+function syncOpportunityUI() {
+  document.querySelectorAll('#opportunityFilter .resource-cat').forEach(el => {
+    const isActive = el.dataset.opp === activeOpportunity;
+    el.classList.toggle('active', isActive);
+    el.style.borderColor = isActive ? 'var(--accent-gold)' : 'transparent';
+  });
+}
+
+// ===== DYNAMIC HEADER STATS =====
+function updateHeaderStats(fc, fm) {
+  document.getElementById('statCountries').textContent = fc.length;
+  document.getElementById('statMinerals').textContent = new Set(fm.flatMap(m => m.minerals)).size;
+  document.getElementById('statProjects').textContent = fm.length;
+  const investorSet = new Set();
+  fm.forEach(m => m.operator.split(/\s*\/\s*|\s*&\s*/).forEach(o => investorSet.add(o.trim())));
+  document.getElementById('statInvestors').textContent = investorSet.size;
+}
+
+// ===== BUILD MINERAL FILTERS =====
+function buildMineralFilters() {
+  const container = document.getElementById('mineralFilters');
+  const allBtn = document.createElement('button');
+  allBtn.className = 'filter-btn active';
+  allBtn.textContent = 'All';
+  allBtn.dataset.mineral = 'all';
+  container.appendChild(allBtn);
+
+  Object.keys(mineralColors).forEach(m => {
+    const btn = document.createElement('button');
+    btn.className = 'filter-btn';
+    btn.textContent = m;
+    btn.dataset.mineral = m;
+    container.appendChild(btn);
+  });
+
+  container.addEventListener('click', e => {
+    if (!e.target.classList.contains('filter-btn')) return;
+    container.querySelectorAll('.filter-btn').forEach(b => b.classList.remove('active'));
+    e.target.classList.add('active');
+    activeMineral = e.target.dataset.mineral;
+    applyFilters();
+  });
+}
+
+// ===== BUILD RESOURCE CATEGORY FILTERS =====
+function buildResourceFilters() {
+  const container = document.getElementById('resourceFilters');
+
+  // "All" option
+  const allItem = document.createElement('div');
+  allItem.className = 'resource-cat active';
+  allItem.dataset.resource = 'all';
+  allItem.innerHTML = `
+    <span class="resource-cat-icon">\u{1f30d}</span>
+    <span class="resource-cat-name">All Resources</span>
+    <span class="resource-cat-count">${mines.length}</span>
+  `;
+  container.appendChild(allItem);
+
+  Object.entries(resourceCategories).forEach(([name, cat]) => {
+    const mineCount = mines.filter(m => m.minerals.some(min => cat.minerals.includes(min))).length;
+    const countryCount = countries.filter(c => c.minerals.some(m => cat.minerals.includes(m))).length;
+    const item = document.createElement('div');
+    item.className = 'resource-cat';
+    item.dataset.resource = name;
+    item.innerHTML = `
+      <span class="resource-cat-icon">${cat.icon}</span>
+      <span class="resource-cat-name">${name}</span>
+      <span class="resource-cat-count">${mineCount} projects</span>
+    `;
+    container.appendChild(item);
+  });
+
+  container.addEventListener('click', e => {
+    const item = e.target.closest('.resource-cat');
+    if (!item) return;
+    container.querySelectorAll('.resource-cat').forEach(el => el.classList.remove('active'));
+    item.classList.add('active');
+    activeResource = item.dataset.resource;
+    // If selecting a resource category, clear individual mineral filter
+    if (activeResource !== 'all') {
+      activeMineral = 'all';
+      syncMineralUI();
+    }
+    applyFilters();
+  });
+}
+
+// ===== BUILD INVESTOR FILTERS =====
+function buildInvestorFilters() {
+  const container = document.getElementById('investorFilters');
+
+  // "All" option
+  const allItem = document.createElement('div');
+  allItem.className = 'investor-item active';
+  allItem.dataset.investor = 'all';
+  allItem.innerHTML = `
+    <span class="investor-name">All Investors</span>
+    <span class="investor-projects">${mines.length}</span>
+  `;
+  container.appendChild(allItem);
+
+  investors.forEach(inv => {
+    const item = document.createElement('div');
+    item.className = 'investor-item';
+    item.dataset.investor = inv.name;
+    item.innerHTML = `
+      <span class="investor-name" title="${inv.name}">${inv.name}</span>
+      <span class="investor-projects">${inv.count} ${inv.count === 1 ? 'project' : 'projects'}</span>
+    `;
+    container.appendChild(item);
+  });
+
+  container.addEventListener('click', e => {
+    const item = e.target.closest('.investor-item');
+    if (!item) return;
+    container.querySelectorAll('.investor-item').forEach(el => el.classList.remove('active'));
+    item.classList.add('active');
+    activeInvestor = item.dataset.investor;
+    applyFilters();
+  });
+}
+
+// Climate filters
+document.getElementById('climateFilters').addEventListener('click', e => {
+  if (!e.target.classList.contains('filter-btn')) return;
+  document.getElementById('climateFilters').querySelectorAll('.filter-btn').forEach(b => b.classList.remove('active'));
+  e.target.classList.add('active');
+  activeClimate = e.target.dataset.climate;
+  applyFilters();
+});
+
+// Status filters
+document.getElementById('statusFilters').addEventListener('click', e => {
+  if (!e.target.classList.contains('filter-btn')) return;
+  document.getElementById('statusFilters').querySelectorAll('.filter-btn').forEach(b => b.classList.remove('active'));
+  e.target.classList.add('active');
+  activeStatus = e.target.dataset.status;
+  applyFilters();
+});
+
+// ===== BUILD MINERAL LEGEND =====
+function buildMineralLegend() {
+  const container = document.getElementById('mineralLegend');
+  Object.entries(mineralColors).forEach(([name, color]) => {
+    const count = mines.filter(m => m.minerals.includes(name)).length;
+    const item = document.createElement('div');
+    item.className = 'legend-item';
+    item.innerHTML = `
+      <div class="legend-dot" style="background:${color}"></div>
+      <span class="legend-label">${name}</span>
+      <span class="legend-count">${count}</span>
+    `;
+    item.addEventListener('click', () => {
+      const filterBtns = document.getElementById('mineralFilters').querySelectorAll('.filter-btn');
+      filterBtns.forEach(b => {
+        b.classList.remove('active');
+        if (b.dataset.mineral === name) b.classList.add('active');
+      });
+      activeMineral = name;
+      applyFilters();
+    });
+    container.appendChild(item);
+  });
+}
+
+// ===== TABS =====
+document.querySelectorAll('.tab-btn').forEach(btn => {
+  btn.addEventListener('click', () => {
+    document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+    document.querySelectorAll('.tab-content').forEach(t => t.classList.remove('active'));
+    btn.classList.add('active');
+    document.getElementById('tab-' + btn.dataset.tab).classList.add('active');
+    closeDetail();
+  });
+});
+
+// ===== RENDER COUNTRY LIST =====
+function renderCountryList(list) {
+  const container = document.getElementById('countryList');
+  container.innerHTML = list.map(c => `
+    <div class="country-card" data-country="${c.name}" onclick="showCountryDetail(countries.find(x=>x.name==='${c.name.replace(/'/g,"\\'")}'))">
+      <div class="country-name">${c.name}</div>
+      <div class="country-minerals">${c.minerals.join(' \u00b7 ')}</div>
+      <div class="country-meta">
+        <span class="climate-badge climate-${c.climate.toLowerCase()}">${c.climate}</span>
+        <span class="country-revenue">${c.revenue}</span>
+      </div>
+    </div>
+  `).join('');
+}
+
+// ===== RENDER MINERAL LIST =====
+function renderMineralList() {
+  const container = document.getElementById('mineralList');
+  container.innerHTML = `<table class="mineral-table">
+    <thead><tr><th>Mineral</th><th>Africa Share</th><th>Trend</th></tr></thead>
+    <tbody>
+    ${minerals.map(m => {
+      const trendClass = m.trend.includes('Rapid') || m.trend.includes('Growing') ? 'trend-growing'
+        : m.trend === 'Stable' ? 'trend-stable' : 'trend-declining';
+      return `<tr onclick="showMineralDetail('${m.name.replace(/'/g,"\\'")}')\" style="cursor:pointer">
+        <td><strong>${m.name}</strong><br><span style="color:var(--text-muted);font-size:11px">${m.producers.slice(0,2).join(', ')}</span></td>
+        <td>${m.globalShare}</td>
+        <td class="${trendClass}">${m.trend}</td>
+      </tr>`;
+    }).join('')}
+    </tbody></table>`;
+}
+
+// ===== RENDER PROJECT LIST =====
+function renderProjectList(list) {
+  const container = document.getElementById('projectList');
+  container.innerHTML = list.map(m => {
+    const statusClass = m.status === 'Active' ? 'status-active' : m.status === 'Development' ? 'status-development' : m.status === 'Untapped' ? 'status-untapped' : 'status-exploration';
+    return `
+    <div class="mine-list-item" style="cursor:pointer${m.status === 'Untapped' ? ';border-left:3px solid #ffc107' : ''}" onclick="showProjectDetail('${m.name.replace(/'/g,"\\'")}')">
+      <div class="mine-list-name">${m.name}${m.status === 'Untapped' ? ' <span style="font-size:10px;color:#ffc107">&#128161;</span>' : ''}</div>
+      <div class="mine-list-meta">${m.country} &middot; ${m.minerals.join(', ')}</div>
+      <span class="mine-list-status ${statusClass}">${m.status === 'Untapped' ? 'Opportunity' : m.status}</span>
+    </div>`;
+  }).join('');
+}
+
+// ===== DETAIL PANELS =====
+function showCountryDetail(c) {
+  const overlay = document.getElementById('detailOverlay');
+  const countryMines = mines.filter(m => m.country === c.name);
+
+  document.getElementById('detailContent').innerHTML = `
+    <div class="detail-header">
+      <div class="detail-country">${c.name}</div>
+      <div class="detail-subtitle">${c.minerals.join(' \u00b7 ')}</div>
+    </div>
+    <div class="detail-section">
+      <div class="detail-section-title">Key Metrics</div>
+      <div class="detail-stat-grid">
+        <div class="detail-stat">
+          <div class="detail-stat-value">${c.revenue}</div>
+          <div class="detail-stat-label">Mining Revenue</div>
+        </div>
+        <div class="detail-stat">
+          <div class="detail-stat-value">${c.gdp}</div>
+          <div class="detail-stat-label">GDP Contribution</div>
+        </div>
+        <div class="detail-stat">
+          <div class="detail-stat-value">${c.minerals.length}</div>
+          <div class="detail-stat-label">Key Minerals</div>
+        </div>
+        <div class="detail-stat">
+          <div class="detail-stat-value">${countryMines.length}</div>
+          <div class="detail-stat-label">Major Projects</div>
+        </div>
+      </div>
+    </div>
+    <div class="detail-section">
+      <div class="detail-section-title">Investment Climate</div>
+      <div style="margin-bottom:8px"><span class="climate-badge climate-${c.climate.toLowerCase()}">${c.climate}</span></div>
+      <p style="font-size:13px;color:var(--text-secondary);line-height:1.5">${c.details}</p>
+    </div>
+    ${countryMines.length ? `
+    <div class="detail-section">
+      <div class="detail-section-title">Major Projects (${countryMines.length})</div>
+      ${countryMines.map(m => {
+        const statusClass = m.status === 'Active' ? 'status-active' : 'status-development';
+        return `<div class="mine-list-item">
+          <div class="mine-list-name">${m.name}</div>
+          <div class="mine-list-meta">${m.operator} &middot; ${m.minerals.join(', ')}</div>
+          <div class="mine-list-meta">${m.production}</div>
+          <span class="mine-list-status ${statusClass}">${m.status}</span>
+        </div>`;
+      }).join('')}
+    </div>` : ''}
+  `;
+  overlay.classList.add('active');
+  map.flyTo([c.lat, c.lng], 6, { duration: 0.8 });
+  // Open the matching country circle popup after the fly animation
+  setTimeout(() => {
+    const circle = countryCircles.find(cc => {
+      const ll = cc.getLatLng();
+      return Math.abs(ll.lat - c.lat) < 0.5 && Math.abs(ll.lng - c.lng) < 0.5;
+    });
+    if (circle) circle.openPopup();
+  }, 900);
+}
+
+function showMineralDetail(name) {
+  const m = minerals.find(x => x.name === name);
+  if (!m) return;
+  const relatedMines = mines.filter(mine =>
+    mine.minerals.some(min => name.toLowerCase().includes(min.toLowerCase()) || min.toLowerCase().includes(name.split(' ')[0].toLowerCase()))
+  );
+
+  document.getElementById('detailContent').innerHTML = `
+    <div class="detail-header">
+      <div class="detail-country">${m.name}</div>
+      <div class="detail-subtitle">${m.producers.join(' \u00b7 ')}</div>
+    </div>
+    <div class="detail-section">
+      <div class="detail-stat-grid">
+        <div class="detail-stat">
+          <div class="detail-stat-value">${m.globalShare}</div>
+          <div class="detail-stat-label">Africa's Global Share</div>
+        </div>
+        <div class="detail-stat">
+          <div class="detail-stat-value" class="${m.trend.includes('Growing') || m.trend.includes('Rapid') ? 'trend-growing' : 'trend-stable'}">${m.trend}</div>
+          <div class="detail-stat-label">Demand Trend</div>
+        </div>
+      </div>
+    </div>
+    <div class="detail-section">
+      <div class="detail-section-title">Key Applications</div>
+      <p style="font-size:13px;color:var(--text-secondary);line-height:1.5">${m.apps}</p>
+    </div>
+    <div class="detail-section">
+      <div class="detail-section-title">Top Producers</div>
+      ${m.producers.map(p => `<div class="mine-list-item"><div class="mine-list-name">${p}</div></div>`).join('')}
+    </div>
+    ${relatedMines.length ? `
+    <div class="detail-section">
+      <div class="detail-section-title">Related Projects</div>
+      ${relatedMines.map(mine => `
+        <div class="mine-list-item">
+          <div class="mine-list-name">${mine.name}</div>
+          <div class="mine-list-meta">${mine.country} &middot; ${mine.operator}</div>
+        </div>
+      `).join('')}
+    </div>` : ''}
+  `;
+  document.getElementById('detailOverlay').classList.add('active');
+}
+
+function showProjectDetail(name) {
+  const m = mines.find(x => x.name === name);
+  if (!m) return;
+  const statusClass = m.status === 'Active' ? 'status-active' : 'status-development';
+
+  document.getElementById('detailContent').innerHTML = `
+    <div class="detail-header">
+      <div class="detail-country">${m.name}</div>
+      <div class="detail-subtitle">${m.country} &middot; ${m.minerals.join(', ')}</div>
+    </div>
+    <div class="detail-section">
+      <div class="detail-stat-grid">
+        <div class="detail-stat">
+          <div class="detail-stat-value"><span class="mine-list-status ${statusClass}" style="font-size:13px">${m.status}</span></div>
+          <div class="detail-stat-label">Project Status</div>
+        </div>
+        <div class="detail-stat">
+          <div class="detail-stat-value" style="font-size:13px">${m.minerals.join(', ')}</div>
+          <div class="detail-stat-label">Minerals</div>
+        </div>
+      </div>
+    </div>
+    <div class="detail-section">
+      <div class="detail-section-title">Operator</div>
+      <p style="font-size:13px;color:var(--text-secondary)">${m.operator}</p>
+    </div>
+    <div class="detail-section">
+      <div class="detail-section-title">Production Details</div>
+      <p style="font-size:13px;color:var(--text-secondary)">${m.production}</p>
+    </div>
+    <div class="detail-section">
+      <div class="detail-section-title">Coordinates</div>
+      <p style="font-size:13px;color:var(--text-secondary)">${m.lat.toFixed(2)}, ${m.lng.toFixed(2)}</p>
+    </div>
+  `;
+  document.getElementById('detailOverlay').classList.add('active');
+  map.flyTo([m.lat, m.lng], 7, { duration: 0.8 });
+  // Open the matching marker popup on the map after the fly animation
+  setTimeout(() => {
+    const marker = mineMarkers.find(mk => mk.mineData && mk.mineData.name === name);
+    if (marker) marker.openPopup();
+  }, 900);
+}
+
+function closeDetail() {
+  document.getElementById('detailOverlay').classList.remove('active');
+  resetMapView();
+}
+
+function resetMapView() {
+  map.closePopup();
+  map.flyTo([2, 20], 4, { duration: 0.6 });
+  document.getElementById('mapResetBtn').classList.remove('visible');
+}
+
+// Show the reset button whenever the map is zoomed in past the default level
+map.on('zoomend moveend', () => {
+  const btn = document.getElementById('mapResetBtn');
+  if (map.getZoom() > 4) {
+    btn.classList.add('visible');
+  } else {
+    btn.classList.remove('visible');
+  }
+});
+
+// ===== SEARCH =====
+document.getElementById('countrySearch').addEventListener('input', e => {
+  const q = e.target.value.toLowerCase();
+  let filtered = countries.filter(c =>
+    c.name.toLowerCase().includes(q) || c.minerals.some(m => m.toLowerCase().includes(q))
+  );
+  if (activeClimate !== 'all') filtered = filtered.filter(c => c.climate === activeClimate);
+  if (activeMineral !== 'all') filtered = filtered.filter(c => c.minerals.includes(activeMineral));
+  renderCountryList(filtered);
+});
+
+document.getElementById('mineralSearch').addEventListener('input', e => {
+  const q = e.target.value.toLowerCase();
+  const rows = document.querySelectorAll('#mineralList tbody tr');
+  rows.forEach(r => {
+    r.style.display = r.textContent.toLowerCase().includes(q) ? '' : 'none';
+  });
+});
+
+document.getElementById('projectSearch').addEventListener('input', e => {
+  const q = e.target.value.toLowerCase();
+  let filtered = mines.filter(m =>
+    m.name.toLowerCase().includes(q) ||
+    m.country.toLowerCase().includes(q) ||
+    m.minerals.some(min => min.toLowerCase().includes(q)) ||
+    m.operator.toLowerCase().includes(q)
+  );
+  if (activeStatus !== 'all') filtered = filtered.filter(m => m.status === activeStatus);
+  if (activeMineral !== 'all') filtered = filtered.filter(m => m.minerals.includes(activeMineral));
+  renderProjectList(filtered);
+});
+
+// ===== RENDER INVESTOR LIST (right panel) =====
+function renderInvestorList() {
+  const container = document.getElementById('investorList');
+  container.innerHTML = investors.map(inv => {
+    const mineralSet = new Set(inv.projects.flatMap(p => p.minerals));
+    const countrySet = new Set(inv.projects.map(p => p.country));
+    return `
+    <div class="country-card" onclick="showInvestorDetail('${inv.name.replace(/'/g,"\\'")}')">
+      <div class="country-name">${inv.name}</div>
+      <div class="country-minerals">${[...mineralSet].join(' \u00b7 ')}</div>
+      <div class="country-meta">
+        <span style="font-size:11px;color:var(--text-secondary)">${[...countrySet].join(', ')}</span>
+        <span class="investor-projects">${inv.count} ${inv.count === 1 ? 'project' : 'projects'}</span>
+      </div>
+    </div>`;
+  }).join('');
+}
+
+function showInvestorDetail(name) {
+  const inv = investors.find(i => i.name === name);
+  if (!inv) return;
+  const mineralSet = new Set(inv.projects.flatMap(p => p.minerals));
+  const countrySet = new Set(inv.projects.map(p => p.country));
+
+  document.getElementById('detailContent').innerHTML = `
+    <div class="detail-header">
+      <div class="detail-country">${inv.name}</div>
+      <div class="detail-subtitle">Major Mining Investor / Operator</div>
+    </div>
+    <div class="detail-section">
+      <div class="detail-stat-grid">
+        <div class="detail-stat">
+          <div class="detail-stat-value">${inv.count}</div>
+          <div class="detail-stat-label">Projects</div>
+        </div>
+        <div class="detail-stat">
+          <div class="detail-stat-value">${countrySet.size}</div>
+          <div class="detail-stat-label">Countries</div>
+        </div>
+        <div class="detail-stat">
+          <div class="detail-stat-value">${mineralSet.size}</div>
+          <div class="detail-stat-label">Minerals</div>
+        </div>
+        <div class="detail-stat">
+          <div class="detail-stat-value">${inv.projects.filter(p => p.status === 'Active').length}</div>
+          <div class="detail-stat-label">Active</div>
+        </div>
+      </div>
+    </div>
+    <div class="detail-section">
+      <div class="detail-section-title">Resources</div>
+      <div style="display:flex;gap:4px;flex-wrap:wrap">
+        ${[...mineralSet].map(m =>
+          `<span class="popup-mineral-tag" style="background:${mineralColors[m] || '#666'}">${m}</span>`
+        ).join('')}
+      </div>
+    </div>
+    <div class="detail-section">
+      <div class="detail-section-title">Projects (${inv.count})</div>
+      ${inv.projects.map(m => {
+        const statusClass = m.status === 'Active' ? 'status-active' : 'status-development';
+        return `<div class="mine-list-item">
+          <div class="mine-list-name">${m.name}</div>
+          <div class="mine-list-meta">${m.country} &middot; ${m.minerals.join(', ')}</div>
+          <div class="mine-list-meta">${m.production}</div>
+          <span class="mine-list-status ${statusClass}">${m.status}</span>
+        </div>`;
+      }).join('')}
+    </div>
+    <div class="detail-section">
+      <div class="detail-section-title">Operating Countries</div>
+      ${[...countrySet].map(c => {
+        const country = countries.find(x => x.name === c);
+        if (!country) return `<div class="mine-list-item"><div class="mine-list-name">${c}</div></div>`;
+        return `<div class="mine-list-item" style="cursor:pointer" onclick="showCountryDetail(countries.find(x=>x.name==='${c.replace(/'/g,"\\'")}'))">
+          <div class="mine-list-name">${c}</div>
+          <div class="mine-list-meta">${country.climate} climate &middot; ${country.revenue} revenue</div>
+        </div>`;
+      }).join('')}
+    </div>
+  `;
+  document.getElementById('detailOverlay').classList.add('active');
+
+  // Fly to first project
+  if (inv.projects.length) {
+    const p = inv.projects[0];
+    map.flyTo([p.lat, p.lng], 5, { duration: 0.8 });
+    setTimeout(() => {
+      const marker = mineMarkers.find(mk => mk.mineData && mk.mineData.name === p.name);
+      if (marker) marker.openPopup();
+    }, 900);
+  }
+}
+
+// Investor search
+document.getElementById('investorSearch').addEventListener('input', e => {
+  const q = e.target.value.toLowerCase();
+  const cards = document.querySelectorAll('#investorList .country-card');
+  cards.forEach(card => {
+    card.style.display = card.textContent.toLowerCase().includes(q) ? '' : 'none';
+  });
+});
+
+// ===== OPPORTUNITY FILTER HANDLER =====
+document.getElementById('opportunityFilter').addEventListener('click', e => {
+  const item = e.target.closest('.resource-cat');
+  if (!item) return;
+  activeOpportunity = item.dataset.opp;
+  syncOpportunityUI();
+  applyFilters();
+});
+
+// ===== INIT =====
+// Set untapped count
+document.getElementById('untappedCount').textContent = mines.filter(m => m.status === 'Untapped').length;
+buildResourceFilters();
+buildMineralFilters();
+buildInvestorFilters();
+buildMineralLegend();
+renderMineralList();
+renderInvestorList();
+applyFilters();
+</script>
+</body>
+</html>
